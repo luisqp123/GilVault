@@ -1,0 +1,38 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'it.gilvault.puente'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'it.gilvault.puente'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+    // Firma fija para que las actualizaciones se instalen encima sin desinstalar.
+    // La clave NO está en el repositorio: se lee de variables de entorno
+    // (en GitHub, de los secretos GILVAULT_KEYSTORE_B64 y GILVAULT_KEYSTORE_PASS).
+    def almacen = System.getenv('GILVAULT_KEYSTORE')
+    signingConfigs {
+        gilvault {
+            if (almacen) {
+                storeFile file(almacen)
+                storePassword System.getenv('GILVAULT_KEYSTORE_PASS')
+                keyAlias 'gilvault'
+                keyPassword System.getenv('GILVAULT_KEYSTORE_PASS')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Sin clave configurada se firma con la clave de depuración (sirve para probar).
+            signingConfig almacen ? signingConfigs.gilvault : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

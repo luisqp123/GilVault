@@ -1,0 +1,42 @@
+name: Compilar GilVault Puente (Android)
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Preparar la clave de firma (si está configurada como secreto)
+        env:
+          KS_B64: ${{ secrets.GILVAULT_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/gilvault.keystore"
+            echo "GILVAULT_KEYSTORE=$RUNNER_TEMP/gilvault.keystore" >> "$GITHUB_ENV"
+          else
+            echo "Sin secreto GILVAULT_KEYSTORE_B64: se firmará con la clave de depuración."
+          fi
+      - name: Compilar APK
+        working-directory: android
+        env:
+          GILVAULT_KEYSTORE_PASS: ${{ secrets.GILVAULT_KEYSTORE_PASS }}
+        run: gradle --no-daemon assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gilvault-puente
+          path: android/app/build/outputs/apk/release/app-release.apk

@@ -59,7 +59,18 @@ Al hacer merge a `main`, el workflow ejecuta las pruebas y publica `app/` en Git
 3. En Chrome, toca **⋮ → Añadir a pantalla de inicio → Instalar**. Aparece el ícono del cofre.
 4. Opcional: en **Config → Presupuestos (HP)**, pon un límite mensual por categoría.
 
-### Paso 4 — MacroDroid (lee la notificación del banco)
+### Paso 4 — GilVault Puente (app Android, recomendada)
+
+App propia y mínima (`android/`) que lee las notificaciones de las apps elegidas (Intesa Sanpaolo, Satispay, BBVA) y las envía al script, con cola de reintentos si no hay conexión.
+
+1. En GilVault → **Config → Descargar app (.apk)** e instálala (Android pedirá permitir apps de origen desconocido).
+2. Ábrela: **Dar acceso a notificaciones** y **Quitar restricción de batería**.
+3. Pega la **URL `/exec`** y el **token**, pulsa **Guardar** y luego **Enviar prueba**.
+4. Para añadir otra app (p. ej. BBVA), espera una notificación suya y tócala en **Apps que notificaron hace poco**.
+
+> La clave de firma del APK **no está en el repositorio** (que es público). Para que GitHub compile versiones que se instalen encima de la actual, guarda la clave como secretos del repositorio: `GILVAULT_KEYSTORE_B64` (el archivo `.keystore` en base64) y `GILVAULT_KEYSTORE_PASS` (su contraseña). Sin ellos, el workflow firma con una clave de depuración.
+
+### Paso 4 (alternativa) — MacroDroid (lee la notificación del banco)
 
 Instala [MacroDroid](https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid). La versión gratis basta. Crea una macro nueva:
 

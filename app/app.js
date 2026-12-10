@@ -204,7 +204,7 @@
     const { vista, arg } = ruta();
     if (!st.datos && vista === 'config') {
       // Config debe abrirse siempre, aunque no haya datos (para poder arreglar la conexión).
-      $app.innerHTML = avisos() + vConfig() + `<div class="pie">GILVAULT v19</div>`;
+      $app.innerHTML = avisos() + vConfig() + `<div class="pie">GILVAULT v20</div>`;
       return;
     }
     if (!st.datos && st.error) {
@@ -223,7 +223,7 @@
       return;
     }
     const vistas = { inicio: vInicio, objetos: vObjetos, categorias: vCategorias, reporte: arg ? () => vReporte(arg) : vReportes, anadir: vAnadir, config: vConfig, mochila: vMochila };
-    $app.innerHTML = avisos() + (vistas[vista] || vInicio)() + `<div class="pie">GILVAULT v19</div>`;
+    $app.innerHTML = avisos() + (vistas[vista] || vInicio)() + `<div class="pie">GILVAULT v20</div>`;
     montarSabio();
     montarGato();
     montarAventura();
@@ -618,6 +618,11 @@
         </div>
         <div class="paletas">${Object.entries(PALETAS).map(([n, c]) => `<button type="button" class="paleta" title="${esc(n)}" aria-label="Paleta ${esc(n)}" data-paleta="${esc(n)}"
           style="background:linear-gradient(to right, ${c[2]}, ${c[3]})"><span style="display:block;width:100%;height:100%;border-radius:3px;background:linear-gradient(to right, ${c[0]}, ${c[1]});-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent)"></span></button>`).join('')}</div>
+      </section>
+      <section class="win">
+        <h2 class="titulo">GilVault Puente (Android)</h2>
+        <p class="dim" style="font-size:18px;margin:0 0 8px">App que lee las notificaciones de Intesa, Satispay y BBVA y las envía a tu Sheet, sin MacroDroid.</p>
+        <div class="botones" style="margin-top:0"><a class="btn oro" href="descargas/gilvault-puente.apk" download="gilvault-puente.apk">Descargar app (.apk)</a></div>
       </section>
       <section class="win">
         <h2 class="titulo">Opciones</h2>
