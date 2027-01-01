@@ -74,7 +74,7 @@ assert.ok(n2.duplicada, 'duplicado detectado');
 // Ingreso -> ignorado.
 assert.ok(post({ token, accion: 'notificacion', titulo: 'Intesa', texto: 'Accredito bonifico di 900,00 EUR' }, true).ignorada);
 // Desconocido -> Otros; luego se corrige y se aprende.
-const n3 = post({ token, accion: 'notificacion', titulo: 'Intesa', texto: 'Pagamento di 30,00 EUR presso PALESTRA ZEN' }, true);
+const n3 = post({ token, accion: 'notificacion', titulo: 'Intesa', texto: 'Pagamento di 30,00 EUR presso PALESTRA ZEN il 16/11/2026' }, true);
 const n4 = post({ token, accion: 'notificacion', titulo: 'Intesa', texto: 'Pagamento di 30,00 EUR presso LA BOTTEGA DI ANNA il 14/11/2026' }, true);
 assert.strictEqual(n4.movimiento.categoria, 'Otros');
 const ed = post({ token, accion: 'editar', id: n4.movimiento.id, categoria: 'Comida', recordar: true });
