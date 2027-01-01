@@ -146,6 +146,7 @@
       st.datos = d; st.offline = false; st.error = null;
       ls.set(claveCache(st.mes), d);
       detectarNuevos(d);
+      sincronizarInv(d);
     } catch (e) {
       const c = ls.get(claveCache(st.mes), null);
       st.datos = c; st.offline = true; st.error = e.message;
@@ -204,7 +205,7 @@
     const { vista, arg } = ruta();
     if (!st.datos && vista === 'config') {
       // Config debe abrirse siempre, aunque no haya datos (para poder arreglar la conexión).
-      $app.innerHTML = avisos() + vConfig() + `<div class="pie">GILVAULT v21</div>`;
+      $app.innerHTML = avisos() + vConfig() + `<div class="pie">GILVAULT v22</div>`;
       return;
     }
     if (!st.datos && st.error) {
@@ -223,7 +224,7 @@
       return;
     }
     const vistas = { inicio: vInicio, objetos: vObjetos, categorias: vCategorias, reporte: arg ? () => vReporte(arg) : vReportes, anadir: vAnadir, config: vConfig, mochila: vMochila };
-    $app.innerHTML = avisos() + (vistas[vista] || vInicio)() + `<div class="pie">GILVAULT v21</div>`;
+    $app.innerHTML = avisos() + (vistas[vista] || vInicio)() + `<div class="pie">GILVAULT v22</div>`;
     montarSabio();
     montarGato();
     montarAventura();
@@ -389,7 +390,37 @@
   // ----- El aventurero: estado, atributos y mochila
   const invDefecto = () => ({ objetos: [], equipo: {}, botines: [], nombre: 'Viajero' });
   const inventario = () => Object.assign(invDefecto(), ls.get('gv_aventura', {}));
-  const guardarInv = inv => ls.set('gv_aventura', inv);
+  const guardarInv = inv => { inv.actualizado = Date.now(); ls.set('gv_aventura', inv); subirInv(); };
+
+  // La mochila también se guarda en tu Sheet (backend v4 o superior): así no se pierde
+  // si se borran los datos del navegador, si abres la app en otro navegador o cambias de teléfono.
+  function fusionarInv(a, b) {
+    a = Object.assign(invDefecto(), a || {}); b = Object.assign(invDefecto(), b || {});
+    const porId = new Map();
+    a.objetos.concat(b.objetos).forEach(o => { if (o && o.id && !porId.has(o.id)) porId.set(o.id, o); });
+    const objetos = [...porId.values()].sort((x, y) => String(x.mes).localeCompare(String(y.mes)));
+    const reciente = (a.actualizado || 0) >= (b.actualizado || 0) ? a : b;
+    const equipo = {};
+    Object.entries(reciente.equipo || {}).forEach(([k, id]) => { if (porId.has(id)) equipo[k] = id; });
+    return {
+      objetos, equipo, nombre: reciente.nombre || a.nombre || b.nombre,
+      botines: [...new Set(a.botines.concat(b.botines))].sort(),
+      actualizado: Math.max(a.actualizado || 0, b.actualizado || 0)
+    };
+  }
+  function sincronizarInv(d) {
+    if (enDemo() || !d || !(d.version >= 4)) return;
+    ls.set('gv_av_nube', true);
+    const junto = fusionarInv(inventario(), d.aventura);
+    ls.set('gv_aventura', junto);
+    if (JSON.stringify(junto) !== JSON.stringify(d.aventura)) subirInv();
+  }
+  let tSubir = null;
+  function subirInv() {
+    if (enDemo() || !ls.get('gv_av_nube', false)) return;
+    clearTimeout(tSubir);
+    tSubir = setTimeout(() => api('guardarAventura', { inventario: inventario() }).catch(() => { }), 800);
+  }
 
   function estadoActual() {
     // El estado siempre se calcula con el mes en curso.
@@ -1167,6 +1198,8 @@
   // ---------------------------------------------------------------- arranque
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => { });
+    // Pide al navegador que no borre los datos de la app (mochila, ajustes) cuando falte espacio.
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
   }
   // Enlace mágico del correo "conecta tu teléfono": #conectar?u=URL&t=TOKEN
   if (/^#conectar\?/.test(location.hash)) {

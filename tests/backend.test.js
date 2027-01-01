@@ -113,7 +113,7 @@ const js = ctx.doGet({ parameter: { callback: 'gv_cb1', payload: JSON.stringify(
 assert.ok(/^gv_cb1\(\{"ok":true/.test(js), 'JSONP responde: ' + js);
 assert.ok(/Token incorrecto/.test(ctx.doGet({ parameter: { callback: 'x', payload: '{"token":"no"}' } }).texto));
 assert.ok(/callback inválido/.test(ctx.doGet({ parameter: { callback: 'alert(1)//' } }).texto));
-assert.strictEqual(JSON.parse(ctx.doGet({ parameter: {} }).texto).version, 3);
+assert.strictEqual(JSON.parse(ctx.doGet({ parameter: {} }).texto).version, 4);
 // MacroDroid por GET, con espacios sobrantes en token y accion.
 const g1 = JSON.parse(ctx.doGet({ parameter: { token: ' ' + token + ' ', accion: 'notificacion ', titulo: 'Bar', texto: 'Hai pagato 2,50 € con la carta *1234 il 11.21 alle ore 08:00 da Bar Roma.' } }).texto);
 assert.ok(g1.ok && g1.movimiento && g1.movimiento.monto === 2.5, 'GET registra: ' + JSON.stringify(g1));
@@ -122,5 +122,15 @@ const nLog = hojas.Notificaciones.getLastRow();
 ctx.doGet({ parameter: { token: 'malo', accion: 'notificacion', titulo: 'x', texto: 'y' } });
 ctx.doGet({ parameter: { token, accion: 'notificación', titulo: 'x', texto: 'y' } });
 assert.strictEqual(hojas.Notificaciones.getLastRow(), nLog + 2, 'rechazos anotados');
+
+// Mochila del aventurero guardada en la Sheet.
+assert.strictEqual(post({ token, accion: 'datos', mes: '2026-11' }).aventura, null, 'sin mochila guardada');
+const inv = { objetos: [{ id: '2026-11-abc', nombre: 'Brújula oxidada', ranura: 'accesorio', rareza: 'comun', mods: { STR: 3 }, mes: '2026-11' }], equipo: { accesorio: '2026-11-abc' }, botines: ['2026-11'], nombre: 'Viajero', actualizado: 1 };
+assert.ok(post({ token, accion: 'guardarAventura', inventario: inv }).ok);
+const dAv = post({ token, accion: 'datos', mes: '2026-11' });
+assert.strictEqual(dAv.version, 4);
+assert.deepStrictEqual(dAv.aventura, inv, 'mochila recuperada de la Sheet');
+assert.ok(post({ token, accion: 'guardarAventura', inventario: JSON.stringify(inv) }, true).ok, 'también por parámetros (JSONP)');
+assert.strictEqual(post({ token, accion: 'guardarAventura', inventario: { nada: 1 } }).ok, false);
 
 console.log('Backend: todas las pruebas OK');

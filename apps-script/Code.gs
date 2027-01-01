@@ -27,6 +27,7 @@ var HOJA_REGLAS = 'Reglas';
 var HOJA_PRESUP = 'Presupuestos';
 var HOJA_REPORTES = 'Reportes';
 var HOJA_LOG = 'Notificaciones';
+var HOJA_AVENTURA = 'Aventura';
 
 // Dirección de la app publicada. Se configura con la propiedad del script APP_URL
 // (Configuración del proyecto → Propiedades del script), p. ej. https://gilvault.netlify.app/
@@ -182,7 +183,7 @@ function verToken() {
 // API web
 // ---------------------------------------------------------------------------
 
-var VERSION_BACKEND = 3;
+var VERSION_BACKEND = 4;
 
 /**
  * GET:
@@ -247,6 +248,7 @@ function procesar_(body) {
       case 'reporte': return accionReporte_(body);
       case 'marcarVisto': return accionMarcarVisto_(body);
       case 'presupuestos': return accionPresupuestos_(body);
+      case 'guardarAventura': return accionGuardarAventura_(body);
       default:
         anotarRechazo_(body, 'Rechazada: acción desconocida "' + body.accion + '" (debe ser: notificacion)');
         return { ok: false, error: 'Acción desconocida: ' + body.accion };
@@ -302,8 +304,31 @@ function accionDatos_(b) {
     presupuestos: leerPresupuestos_(),
     resumen: calcularReporte_(mes, todos, leerPresupuestos_()),
     reportes: reportes,
-    meses: unicos_(todos.map(function (m) { return m.mes; }).concat([claveMes_(new Date())])).sort().reverse()
+    meses: unicos_(todos.map(function (m) { return m.mes; }).concat([claveMes_(new Date())])).sort().reverse(),
+    version: VERSION_BACKEND,
+    aventura: leerAventura_()
   };
+}
+
+// ---------------------------------------------------------------------------
+// Aventurero: la mochila se guarda también en la Sheet (hoja "Aventura") para
+// no perder los objetos si se borran los datos del navegador o se cambia de teléfono.
+// ---------------------------------------------------------------------------
+
+function leerAventura_() {
+  var h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(HOJA_AVENTURA);
+  if (!h || h.getLastRow() < 2) return null;
+  try { return JSON.parse(String(h.getRange(2, 1).getValue() || 'null')); } catch (err) { return null; }
+}
+
+function accionGuardarAventura_(b) {
+  var inv = typeof b.inventario === 'string' ? JSON.parse(b.inventario) : b.inventario;
+  if (!inv || !Array.isArray(inv.objetos)) return { ok: false, error: 'Inventario inválido' };
+  var texto = JSON.stringify(inv);
+  if (texto.length > 45000) return { ok: false, error: 'Inventario demasiado grande' };
+  var h = obtenerHoja_(HOJA_AVENTURA, ['Inventario (no editar a mano)', 'Actualizado', 'Objetos']);
+  h.getRange(2, 1, 1, 3).setValues([[texto, new Date(), inv.objetos.map(function (o) { return o.nombre; }).join(', ')]]);
+  return { ok: true };
 }
 
 function accionAgregar_(b) {
