@@ -205,7 +205,7 @@
     const { vista, arg } = ruta();
     if (!st.datos && vista === 'config') {
       // Config debe abrirse siempre, aunque no haya datos (para poder arreglar la conexión).
-      $app.innerHTML = avisos() + vConfig() + `<div class="pie">GILVAULT v22</div>`;
+      $app.innerHTML = avisos() + vConfig() + `<div class="pie">GILVAULT v23</div>`;
       return;
     }
     if (!st.datos && st.error) {
@@ -224,7 +224,7 @@
       return;
     }
     const vistas = { inicio: vInicio, objetos: vObjetos, categorias: vCategorias, reporte: arg ? () => vReporte(arg) : vReportes, anadir: vAnadir, config: vConfig, mochila: vMochila };
-    $app.innerHTML = avisos() + (vistas[vista] || vInicio)() + `<div class="pie">GILVAULT v22</div>`;
+    $app.innerHTML = avisos() + (vistas[vista] || vInicio)() + `<div class="pie">GILVAULT v23</div>`;
     montarSabio();
     montarGato();
     montarAventura();
@@ -1208,6 +1208,19 @@
       ls.set('gv_url', q.get('u')); ls.set('gv_token', q.get('t'));
       history.replaceState(null, '', location.pathname);
       setTimeout(() => toast('¡Cofre conectado!'), 600);
+    }
+  }
+  // Regalo de prueba (una sola vez): #regalo crea un objeto al azar para comprobar que la mochila se guarda.
+  if (location.hash === '#regalo') {
+    history.replaceState(null, '', location.pathname + '#mochila');
+    if (!ls.get('gv_regalo_prueba', false)) {
+      const o = Aventura.generarObjeto(mesHoy(), 60);
+      o.id = 'regalo-' + o.id;
+      const inv = inventario(); inv.objetos.push(o); guardarInv(inv);
+      ls.set('gv_regalo_prueba', true);
+      setTimeout(() => toast('🎁 Regalo de prueba: ' + o.nombre), 600);
+    } else {
+      setTimeout(() => toast('El regalo de prueba ya se entregó'), 600);
     }
   }
   st.datos = ls.get(claveCache(st.mes), null);
