@@ -224,7 +224,7 @@
     const { vista, arg } = ruta();
     if (!st.datos && vista === 'config') {
       // Config debe abrirse siempre, aunque no haya datos (para poder arreglar la conexión).
-      $app.innerHTML = avisos() + vConfig() + `<div class="pie">GILVAULT v25</div>`;
+      $app.innerHTML = avisos() + vConfig() + `<div class="pie">GILVAULT v26</div>`;
       return;
     }
     if (!st.datos && st.error) {
@@ -242,13 +242,14 @@
       $app.innerHTML = `<div class="win" style="margin-top:40vh;text-align:center"><span class="px cargando">Abriendo el cofre</span></div>`;
       return;
     }
-    const vistas = { inicio: vInicio, objetos: vObjetos, categorias: vCategorias, reporte: arg ? () => vReporte(arg) : vReportes, anadir: vAnadir, config: vConfig, mochila: vMochila };
-    $app.innerHTML = avisos() + (vistas[vista] || vInicio)() + `<div class="pie">GILVAULT v25</div>`;
+    const vistas = { inicio: vInicio, objetos: vObjetos, categorias: vCategorias, reporte: arg ? () => vReporte(arg) : vReportes, anadir: vAnadir, config: vConfig, mochila: vMochila, cronicas: vCronicas, bazar: vBazar, herrero: vHerrero };
+    $app.innerHTML = avisos() + (vistas[vista] || vInicio)() + `<div class="pie">GILVAULT v26</div>`;
     montarSabio();
     montarGato();
     montarAventura();
     montarHeroes();
     montarIdle();
+    montarCronicas();
   }
 
   function avisos() {
@@ -289,7 +290,7 @@
     const [a, m] = st.mes.split('-').map(Number);
     const diasMes = new Date(a, m, 0).getDate();
     const diasRestan = st.mes === mesHoy() ? diasMes - new Date().getDate() : 0;
-    const nuevos = (d.reportes || []).filter(x => !x.visto).length;
+    const nuevos = (d.reportes || []).filter(x => !x.visto).length + (cronicaPendiente() ? 1 : 0);
     const opciones = [
       ['objetos', 'Objetos', ''],
       ['categorias', 'Categorías', ''],
@@ -407,7 +408,7 @@
   }
 
   // ----- El aventurero: estado, atributos y mochila
-  const invDefecto = () => ({ objetos: [], equipo: {}, botines: [], nombre: 'Viajero' });
+  const invDefecto = () => ({ objetos: [], equipo: {}, botines: [], nombre: 'Viajero', gil: 0, pergaminos: 0 });
   const inventario = () => Object.assign(invDefecto(), ls.get('gv_aventura', {}));
   const guardarInv = inv => { inv.actualizado = Date.now(); ls.set('gv_aventura', inv); subirInv(); };
 
@@ -416,7 +417,8 @@
   function fusionarInv(a, b) {
     a = Object.assign(invDefecto(), a || {}); b = Object.assign(invDefecto(), b || {});
     const porId = new Map();
-    a.objetos.concat(b.objetos).forEach(o => { if (o && o.id && !porId.has(o.id)) porId.set(o.id, o); });
+    const fundidos = new Set((a.fundidos || []).concat(b.fundidos || []));     // objetos fundidos por el herrero: no deben volver
+    a.objetos.concat(b.objetos).forEach(o => { if (o && o.id && !porId.has(o.id) && !fundidos.has(o.id)) porId.set(o.id, o); });
     const objetos = [...porId.values()].sort((x, y) => String(x.mes).localeCompare(String(y.mes)));
     const reciente = (a.actualizado || 0) >= (b.actualizado || 0) ? a : b;
     const equipo = {};
@@ -424,7 +426,12 @@
     return {
       objetos, equipo, nombre: reciente.nombre || a.nombre || b.nombre,
       botines: [...new Set(a.botines.concat(b.botines))].sort(),
-      actualizado: Math.max(a.actualizado || 0, b.actualizado || 0)
+      actualizado: Math.max(a.actualizado || 0, b.actualizado || 0),
+      // Progreso de juego (gil, pergaminos, Crónicas, Bazar): manda la copia más reciente.
+      gil: reciente.gil || 0, pergaminos: reciente.pergaminos || 0,
+      cronicas: reciente.cronicas || a.cronicas || b.cronicas || null,
+      bazar: reciente.bazar || null,
+      fundidos: [...fundidos].slice(-200)
     };
   }
   function sincronizarInv(d) {
@@ -491,6 +498,12 @@
         </div>
       </div>
       <button class="bs-pie" data-ir="mochila"><span class="mano-bs" aria-hidden="true"></span>${esc(desc)} <span class="bs-mochila">Mochila (${inv.objetos.length}) ▸</span></button>
+      <div class="bs-gremio">
+        <button class="btn mini oro" data-ir="cronicas">📜 Crónicas${cronicaPendiente() ? ' <span class="badge" aria-label="nuevo">!</span>' : ''}</button>
+        <button class="btn mini" data-ir="bazar">Bazar</button>
+        <button class="btn mini" data-ir="herrero">Herrero</button>
+        <span class="px bs-bolsa">${inv.gil || 0} GIL · ${inv.pergaminos || 0} 📜</span>
+      </div>
     </section>`;
   }
 
@@ -535,8 +548,9 @@
     if (vista !== 'reporte' || arg || !st.datos || !$modal.hidden) return;
     const inv = inventario(), mes = mesHoy();
     if (inv.botines.includes(mes)) return;
-    const o = Aventura.generarObjeto(mes, estadoActual().energia);
-    inv.objetos.push(o); inv.botines.push(mes); guardarInv(inv);
+    const energia = estadoActual().energia, o = Aventura.generarObjeto(mes, energia);
+    const gilMes = 10 + Math.round(energia / 4);                 // más gil cuanto mejor vas con el presupuesto
+    inv.objetos.push(o); inv.botines.push(mes); inv.gil = (inv.gil || 0) + gilMes; guardarInv(inv);
     const r = Aventura.RAREZAS[o.rareza];
     sfx.tesoro();
     $modal.innerHTML = `<div class="win" style="text-align:center">
@@ -546,6 +560,7 @@
       <p class="oro" style="margin:4px 0">${esc(o.nombre)}</p>
       <p style="margin:0"><span style="color:${r.color}">${r.nombre}</span> · ${Aventura.RANURAS[o.ranura]}</p>
       <p style="margin:6px 0">${modsTexto(o)}</p>
+      <p class="oro" style="margin:6px 0">+${gilMes} gil</p>
       <div class="botones"><button class="btn oro" data-accion="equipar-botin">Equipar</button><button class="btn" data-accion="guardar-botin">A la mochila</button></div>
     </div>`;
     $modal.hidden = false;
@@ -553,6 +568,223 @@
       const a = e.target.closest('[data-accion]');
       if (!a && e.target !== $modal) return;
       if (a && a.dataset.accion === 'equipar-botin') { const i2 = inventario(); i2.equipo[o.ranura] = o.id; guardarInv(i2); sfx.ok(); }
+      cerrarModal(); render();
+    };
+  }
+
+  // ----- Crónicas del Cofre (aventura de texto), Bazar y Herrero. El progreso vive en la mochila (y en la Sheet).
+  const AV = () => Cronicas.AVENTURAS[0];
+  function cronicasEstado(inv) {
+    if (!inv.cronicas || inv.cronicas.av !== AV().id) {
+      inv.cronicas = { av: AV().id, cap: 0, esc: AV().capitulos[0].inicio, marcas: [], tomadas: [], finales: [], desde: null, bloqueado: false, terminada: false };
+    }
+    return inv.cronicas;
+  }
+
+  // Movimientos del mes en curso y del anterior (para los retos que cruzan de mes).
+  let pidiendoMesAnterior = false;
+  function movsRecientes() {
+    const meses = [desplazarMes(mesHoy(), -1), mesHoy()], movs = [];
+    let conDatosDesde = null;
+    meses.forEach(m => {
+      const d = st.datos && st.datos.mes === m ? st.datos : ls.get(claveCache(m), null);
+      if (d && d.movimientos) { movs.push(...d.movimientos); if (!conDatosDesde) conDatosDesde = m + '-01'; }
+    });
+    if (!ls.get(claveCache(meses[0]), null) && !pidiendoMesAnterior) {
+      pidiendoMesAnterior = true;
+      api('datos', { mes: meses[0] }).then(d => { ls.set(claveCache(meses[0]), d); if (ruta().vista === 'cronicas') render(); }).catch(() => { });
+    }
+    return { movs, conDatosDesde: conDatosDesde || mesHoy() + '-01' };
+  }
+
+  // Revisa el reto del capítulo bloqueado; si se cumplió, lo abre (y da 10 gil). Devuelve el resultado.
+  function revisarReto(inv, guardar) {
+    const cr = cronicasEstado(inv);
+    if (!cr.bloqueado) return null;
+    const cap = AV().capitulos[cr.cap], { movs, conDatosDesde } = movsRecientes();
+    const r = Cronicas.evaluar(cap.reto, movs, cr.desde, conDatosDesde);
+    if (r.ok && guardar) {
+      cr.bloqueado = false; cr.esc = cap.inicio; cr.desde = null;
+      inv.gil = (inv.gil || 0) + 10;
+      guardarInv(inv);
+      setTimeout(() => { sfx.tesoro(); toast('¡Reto cumplido! Capítulo desbloqueado · +10 gil'); }, 400);
+    }
+    return r;
+  }
+
+  // ¿Hay algo nuevo que jugar? (para el «!»)
+  function cronicaPendiente() {
+    try {
+      const inv = inventario(), cr = cronicasEstado(inv);
+      if (cr.terminada) return false;
+      if (!cr.bloqueado) return true;
+      const r = revisarReto(inv, false); return !!(r && r.ok);
+    } catch (e) { return false; }
+  }
+
+  function atributosHeroe(inv) { return Aventura.aplicarEquipo(estadoActual().base, inv).total; }
+
+  function vCronicas() {
+    const inv = inventario(), cr = cronicasEstado(inv), av = AV();
+    const reto = revisarReto(inv, true);
+    const escena = av.escenas[cr.esc] || av.escenas[av.capitulos[cr.cap].inicio];
+    const capMostrado = cr.bloqueado ? av.capitulos[cr.cap - 1] : av.capitulos[cr.cap];
+    const stats = atributosHeroe(inv);
+    let ops = '';
+    if (escena.final || (escena.fin && cr.terminada)) {
+      ops = `<li class="cr-bloq"><p class="oro">Finales descubiertos: ${cr.finales.length} de 3</p>
+        <p class="dim">Algunas escenas solo aparecen si eliges otro camino. Las recompensas se dan una sola vez.</p>
+        <div class="botones"><button class="btn oro" data-accion="cr-reiniciar">Jugar otra vez</button></div></li>`;
+    } else if (escena.fin && cr.bloqueado) {
+      const cap = av.capitulos[cr.cap];
+      ops = `<li class="cr-bloq"><p class="px dim" style="font-size:8px">SIGUIENTE: ${esc(cap.titulo)}</p>
+        <p>🔒 ${esc(cap.reto.texto)}</p><p class="dim">${esc(reto ? reto.progreso : '')}</p>
+        <p class="dim" style="font-size:16px">Se abre solo cuando lo cumplas. Vuelve a mirar mañana.</p></li>`;
+    } else {
+      ops = (escena.ops || []).map((o, i) => {
+        if (o.si && !cr.marcas.includes(o.si)) return '';
+        const falta = o.req && Object.entries(o.req).find(([k, v]) => stats[k] < v);
+        const req = o.req ? ` <small>(${Object.entries(o.req).map(([k, v]) => k + ' ' + v + '+').join(', ')})</small>` : '';
+        return `<li><button class="cr-op" data-cr-op="${i}" ${falta ? `disabled title="Necesitas ${falta[0]} ${falta[1]} (tienes ${stats[falta[0]]})"` : ''}>${esc(o.t)}${req}</button></li>`;
+      }).join('');
+    }
+    const mapa = av.capitulos.map((c, i) => {
+      const hecho = i < cr.cap || cr.terminada, actual = !cr.terminada && i === cr.cap;
+      return `<span class="${hecho ? 'ok' : actual ? (cr.bloqueado ? 'cerrado' : 'act') : 'no'}">${c.titulo.split(' · ')[0]}<br>${hecho ? '✔' : actual ? (cr.bloqueado ? '🔒' : '▶') : '·'}</span>`;
+    }).join('');
+    return cabecera('Crónicas del Cofre') + `
+      <section class="win cronica">
+        <p class="px dim cr-cap">${esc(av.titulo)} · ${esc(capMostrado.titulo)}</p>
+        <canvas class="cr-fondo" id="cr-fondo" width="192" height="108" data-fondo="${esc(escena.fondo)}" aria-hidden="true"></canvas>
+      </section>
+      <section class="win">
+        <div class="cr-texto" id="cr-texto" data-esc="${esc(cr.esc)}">${esc(escena.texto)}</div>
+        <ul class="cr-ops" id="cr-ops">${ops}</ul>
+      </section>
+      <section class="win">
+        <div class="cr-mapa">${mapa}</div>
+        <p class="px dim cr-bolsa">GIL ${inv.gil || 0} · PERGAMINOS ${inv.pergaminos || 0} · ${Aventura.ATRIBUTOS.map(k => k + ' ' + stats[k]).join(' · ')}</p>
+      </section>`;
+  }
+
+  // Fondo animado y texto que se escribe solo (toca el texto para verlo entero).
+  let cronicaAnim = 0, escritaUltima = null;
+  function montarCronicas() {
+    const cv = document.getElementById('cr-fondo');
+    if (!cv) return;
+    const id = ++cronicaAnim, ctx = cv.getContext('2d'), t0 = performance.now();
+    (function bucle(t) {
+      if (id !== cronicaAnim || !cv.isConnected) return;
+      Cronicas.pintar(ctx, cv.dataset.fondo, t - t0); requestAnimationFrame(bucle);
+    })(t0);
+    const caja = document.getElementById('cr-texto'), ops = document.getElementById('cr-ops');
+    if (!caja || caja.dataset.esc === escritaUltima) return;          // ya se escribió: no repetir al volver a pintar
+    escritaUltima = caja.dataset.esc;
+    const texto = caja.textContent; let i = 0;
+    ops.style.visibility = 'hidden';
+    const fin = () => { clearInterval(tm); caja.textContent = texto; ops.style.visibility = ''; caja.onclick = null; };
+    caja.onclick = fin;
+    caja.textContent = '';
+    const tm = setInterval(() => { i += 2; if (i >= texto.length || !caja.isConnected) return fin(); caja.textContent = texto.slice(0, i); if (i % 8 === 0) sfx.voz(); }, 24);
+  }
+
+  function elegirCronica(i) {
+    const inv = inventario(), cr = cronicasEstado(inv), av = AV();
+    const escena = av.escenas[cr.esc], o = escena && escena.ops && escena.ops[i];
+    if (!o) return;
+    const clave = cr.esc + ':' + i, premios = [];
+    const ef = o.efecto || {};
+    if (ef.marca && !cr.marcas.includes(ef.marca)) cr.marcas.push(ef.marca);
+    if (!cr.tomadas.includes(clave)) {                                  // las recompensas se dan una sola vez
+      cr.tomadas.push(clave);
+      if (ef.gil) { inv.gil = Math.max(0, (inv.gil || 0) + ef.gil); premios.push((ef.gil > 0 ? '+' : '') + ef.gil + ' gil'); }
+      if (ef.pergamino) { inv.pergaminos = (inv.pergaminos || 0) + ef.pergamino; premios.push('+' + ef.pergamino + ' pergamino' + (ef.pergamino > 1 ? 's' : '')); }
+      if (ef.objeto) { inv.objetos.push(Aventura.objetoFijo(ef.objeto, 'cronica')); premios.push(ef.objeto.nombre); }
+    }
+    cr.esc = o.ir;
+    const nueva = av.escenas[o.ir];
+    if (/FINAL/.test(nueva.texto) && !cr.finales.includes(o.ir)) cr.finales.push(o.ir);
+    if (nueva.final) cr.terminada = true;
+    else if (nueva.fin) { cr.bloqueado = true; cr.cap += 1; cr.desde = Date.now(); }
+    guardarInv(inv);
+    if (premios.length) { sfx.tesoro(); toast('Obtienes: ' + premios.join(' · ')); } else sfx.ok();
+    render(); window.scrollTo(0, 0);
+  }
+
+  function vBazar() {
+    const inv = inventario(), semana = Cronicas.dia(Cronicas.lunes(new Date()));
+    const compras = inv.bazar && inv.bazar.semana === semana ? inv.bazar.comprados : [];
+    const gil = inv.gil || 0;
+    const fila = (clave, icono, nombre, sub, precio) => {
+      const hecho = compras.includes(clave);
+      return `<li class="objeto"><span class="sprite icono-obj">${icono}</span>
+        <span class="grow" style="min-width:0;overflow-wrap:anywhere">${esc(nombre)}<span class="sub">${sub}</span></span>
+        <button class="btn mini ${hecho ? '' : 'oro'}" data-comprar="${clave}" ${hecho || gil < precio ? 'disabled' : ''}>${hecho ? 'Vendido' : precio + ' gil'}</button></li>`;
+    };
+    const lista = Aventura.bazar(semana, 50).map((b, i) => {
+      const r = Aventura.RAREZAS[b.objeto.rareza];
+      return fila(String(i), Sprites.svg('equipo_' + b.objeto.ranura), b.objeto.nombre, `<span style="color:${r.color}">${r.nombre}</span> · ${Aventura.RANURAS[b.objeto.ranura]} · ${modsTexto(b.objeto)}`, b.precio);
+    }).join('') + fila('p', '📜', 'Pergamino de forja', 'Lo usa el herrero para forjar armas', 40);
+    return cabecera('Bazar') + `<section class="win"><h2 class="titulo">Mercancía de la semana</h2>
+      <p class="dim" style="margin:0 0 8px">Tienes <b class="oro">${gil} gil</b>. La mercancía cambia cada lunes.</p>
+      <ul class="menu">${lista}</ul>
+      <p class="dim" style="font-size:16px;margin:10px 0 0">El gil se gana cumpliendo retos y capítulos de las Crónicas y con el botín de cada mes. Nunca gastando.</p></section>`;
+  }
+
+  function comprar(clave) {
+    const inv = inventario(), semana = Cronicas.dia(Cronicas.lunes(new Date()));
+    if (!inv.bazar || inv.bazar.semana !== semana) inv.bazar = { semana, comprados: [] };
+    if (inv.bazar.comprados.includes(clave)) return;
+    let precio, nombre;
+    if (clave === 'p') { precio = 40; nombre = 'Pergamino de forja'; }
+    else { const b = Aventura.bazar(semana, 50)[Number(clave)]; if (!b) return; precio = b.precio; nombre = b.objeto.nombre; }
+    if ((inv.gil || 0) < precio) { sfx.error(); return toast('No tienes gil suficiente', true); }
+    inv.gil -= precio; inv.bazar.comprados.push(clave);
+    if (clave === 'p') inv.pergaminos = (inv.pergaminos || 0) + 1;
+    else { const b = Aventura.bazar(semana, 50)[Number(clave)]; inv.objetos.push(Object.assign({}, b.objeto, { id: b.objeto.id + '-' + Math.random().toString(36).slice(2, 5) })); }
+    guardarInv(inv); sfx.tesoro(); toast('Compraste: ' + nombre); render();
+  }
+
+  function vHerrero() {
+    const inv = inventario(), F = Aventura.FORJA, puestos = new Set(Object.values(inv.equipo));
+    const puede = (inv.pergaminos || 0) >= F.pergaminos && (inv.gil || 0) >= F.gil;
+    const fundibles = inv.objetos.filter(o => !puestos.has(o.id)).slice().reverse();
+    const sube = { comun: 'Raro', raro: 'Épico', epico: 'Épico+', maldito: 'Raro (purificado)' };
+    return cabecera('Herrero') + `<section class="win"><h2 class="titulo">La fragua de Brasa</h2>
+      <p style="margin:0 0 6px">—Tráeme <b class="oro">${F.pergaminos} pergaminos</b>, <b class="oro">${F.gil} gil</b> y un objeto que ya no uses. Lo fundo y te forjo un arma mejor.</p>
+      <p class="px dim" style="font-size:8px">TIENES: ${inv.pergaminos || 0} PERGAMINOS · ${inv.gil || 0} GIL</p>
+      ${fundibles.length ? `<ul class="menu">${fundibles.map(o => {
+        const r = Aventura.RAREZAS[o.rareza];
+        return `<li class="objeto"><span class="sprite icono-obj" style="border-color:${r.color}">${Sprites.svg('equipo_' + o.ranura)}</span>
+          <span class="grow" style="min-width:0;overflow-wrap:anywhere">${esc(o.nombre)}<span class="sub"><span style="color:${r.color}">${r.nombre}</span> → arma ${sube[o.rareza] || 'Rara'}</span></span>
+          <button class="btn mini ${puede ? 'oro' : ''}" data-fundir="${esc(o.id)}" ${puede ? '' : 'disabled'}>Fundir</button></li>`;
+      }).join('')}</ul>` : '<div class="vacio">No tienes objetos sin equipar para fundir.</div>'}
+      <p class="dim" style="font-size:16px;margin:10px 0 0">Los pergaminos se encuentran en las Crónicas o se compran en el Bazar. Los objetos equipados no se pueden fundir.</p></section>`;
+  }
+
+  function fundir(id) {
+    const inv = inventario(), F = Aventura.FORJA, o = inv.objetos.find(x => x.id === id);
+    if (!o || Object.values(inv.equipo).includes(id)) return;
+    if ((inv.pergaminos || 0) < F.pergaminos || (inv.gil || 0) < F.gil) { sfx.error(); return toast('Te faltan pergaminos o gil', true); }
+    if (!confirm(`¿Fundir «${o.nombre}»? Desaparecerá de tu mochila.`)) return;
+    const arma = Aventura.forjar(o);
+    inv.objetos = inv.objetos.filter(x => x.id !== id);
+    inv.fundidos = (inv.fundidos || []).concat(id).slice(-200);
+    inv.pergaminos -= F.pergaminos; inv.gil -= F.gil; inv.objetos.push(arma);
+    guardarInv(inv); sfx.tesoro();
+    const r = Aventura.RAREZAS[arma.rareza];
+    $modal.innerHTML = `<div class="win" style="text-align:center">
+      <p class="px" style="line-height:1.8">✦ ¡Forjado! ✦</p>
+      <div style="display:flex;justify-content:center;margin:8px 0"><span class="sprite icono-obj grande" style="border-color:${r.color}">${Sprites.svg('equipo_mano')}</span></div>
+      <p class="oro" style="margin:4px 0">${esc(arma.nombre)}</p>
+      <p style="margin:0"><span style="color:${r.color}">${r.nombre}</span> · Mano</p>
+      <p style="margin:6px 0">${modsTexto(arma)}</p>
+      <div class="botones"><button class="btn oro" data-accion="equipar-forja">Equipar</button><button class="btn" data-accion="guardar-forja">A la mochila</button></div></div>`;
+    $modal.hidden = false;
+    $modal.onclick = e => {
+      const a = e.target.closest('[data-accion]');
+      if (!a && e.target !== $modal) return;
+      if (a && a.dataset.accion === 'equipar-forja') { const i2 = inventario(); i2.equipo.mano = arma.id; guardarInv(i2); sfx.ok(); }
       cerrarModal(); render();
     };
   }
@@ -1155,6 +1387,14 @@
       return;
     }
     if (el.dataset.quitar) { const inv = inventario(); delete inv.equipo[el.dataset.quitar]; guardarInv(inv); sfx.cursor(); render(); return; }
+    if (el.dataset.crOp !== undefined) { elegirCronica(Number(el.dataset.crOp)); return; }
+    if (el.dataset.accion === 'cr-reiniciar') {
+      const inv = inventario(), cr = cronicasEstado(inv);
+      Object.assign(cr, { cap: 0, esc: AV().capitulos[0].inicio, marcas: [], desde: null, bloqueado: false, terminada: false });
+      guardarInv(inv); escritaUltima = null; sfx.ok(); render(); window.scrollTo(0, 0); return;
+    }
+    if (el.dataset.comprar !== undefined) { comprar(el.dataset.comprar); return; }
+    if (el.dataset.fundir) { fundir(el.dataset.fundir); return; }
     if (el.dataset.accion === 'regalo') { entregarRegalo(); sfx.tesoro(); render(); return; }
     if (el.dataset.accion === 'renombrar') {
       const inv = inventario(); const n = prompt('¿Cómo se llama tu aventurero?', inv.nombre);

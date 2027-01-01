@@ -140,7 +140,7 @@ h1.titulo { font-size: 13px; color: var(--txt); }
 .item .grow { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
 .item .trunc { white-space: normal; }
 .item .monto { margin-left: auto; padding-left: 8px; white-space: nowrap; }
-.item .sub { display: block; font-size: 17px; color: var(--dim); }
+.item .sub, .objeto .sub { display: block; font-size: 17px; color: var(--dim); }
 .badge {
   font-family: var(--pixel); font-size: 8px; color: #000; background: var(--oro);
   display: inline-flex; align-items: center; justify-content: center;
@@ -530,3 +530,25 @@ textarea { min-height: 80px; resize: vertical; }
 .bs-anillo .heroe-idle { position: absolute; left: 50%; top: 50%; height: 132px; width: auto; transform: translate(-50%, -50%); }
 .mochila-heroe .heroe-idle { position: absolute; left: 50%; bottom: 8px; height: 150px; width: auto; transform: translateX(-50%); }
 @media (max-width: 380px) { .bs-anillo .heroe-idle { height: 108px; } }
+
+/* ---------- Crónicas del Cofre, Bazar y Herrero ---------- */
+.bs-gremio { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; background: linear-gradient(#e6d8b4, #cdb98e); border-top: 2px solid #8a7650; }
+.bs-gremio .btn { position: relative; }
+.bs-gremio .badge { position: absolute; top: -7px; right: -7px; }
+.bs-bolsa { margin-left: auto; font-size: 8px; color: #5a3a14; }
+.cr-cap { font-size: 8px; margin: 0 0 8px; line-height: 1.7; }
+.cr-fondo { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; border: 3px solid var(--borde); border-radius: 6px; box-shadow: 0 0 0 2px #000; background: #000; }
+.cr-texto { min-height: 140px; white-space: pre-wrap; line-height: 1.25; font-size: 21px; cursor: pointer; }
+.cr-ops { list-style: none; padding: 0; margin: 10px 0 0; }
+.cr-op { width: 100%; text-align: left; font: inherit; font-size: 21px; color: var(--txt); background: none; border: 0; padding: 7px 4px 7px 26px; position: relative; cursor: pointer; }
+.cr-op::before { content: '▸'; position: absolute; left: 6px; color: var(--oro); opacity: 0; }
+.cr-op:hover::before, .cr-op:focus-visible::before, .cr-op:active::before { opacity: 1; }
+.cr-op:disabled { color: #6f78b8; cursor: not-allowed; }
+.cr-op small { color: var(--dim); }
+.cr-bloq { text-align: center; padding: 6px 0; }
+.cr-bloq p { margin: 6px 0; }
+.cr-mapa { display: flex; gap: 6px; }
+.cr-mapa span { flex: 1; font-family: var(--pixel); font-size: 8px; text-align: center; padding: 6px 2px; border: 2px solid var(--borde); border-radius: 4px; line-height: 1.7; }
+.cr-mapa .ok { background: #2d7a3a; } .cr-mapa .act { background: #c2891f; color: #000; }
+.cr-mapa .cerrado { background: #3a2a5a; } .cr-mapa .no { opacity: .45; }
+.cr-bolsa { font-size: 8px; margin: 8px 0 0; line-height: 1.8; }

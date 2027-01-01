@@ -1,6 +1,6 @@
 // Service worker: la app abre sin conexión (los datos vienen de la última copia guardada).
-const VERSION = 'gilvault-v25';
-const ARCHIVOS = ['./', 'index.html', 'style.css?v=25', 'app.js?v=25', 'sprites.js?v=25', 'demo.js?v=25', 'gato.js?v=25', 'aventura.js?v=25', 'manifest.webmanifest', 'heroe/idle_anim.svg?v=25', 'heroe/idle.png?v=25', 'heroe/caminata.png?v=25', 'heroe/vuelta.png?v=25', 'heroe/cansado.png?v=25', 'heroe/fogata.png?v=25', 'heroe/hechizo.png?v=25',
+const VERSION = 'gilvault-v26';
+const ARCHIVOS = ['./', 'index.html', 'style.css?v=26', 'app.js?v=26', 'sprites.js?v=26', 'demo.js?v=26', 'gato.js?v=26', 'aventura.js?v=26', 'cronicas.js?v=26', 'manifest.webmanifest', 'heroe/idle_anim.svg?v=26', 'heroe/idle.png?v=26', 'heroe/caminata.png?v=26', 'heroe/vuelta.png?v=26', 'heroe/cansado.png?v=26', 'heroe/fogata.png?v=26', 'heroe/hechizo.png?v=26',
   'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -8,13 +8,28 @@
   const OBJETOS = [
     ['Gorro de lana del Atacama', 'cabeza'], ['Bandana del sendero', 'cabeza'], ['Lentes de glaciar', 'cabeza'],
     ['Sombrero de ala ancha', 'cabeza'], ['Linterna frontal', 'cabeza'], ['Capucha del peregrino', 'cabeza'],
+    ['Casco de minero', 'cabeza'], ['Boina del contable', 'cabeza'], ['Diadema de cobre', 'cabeza'],
+    ['Yelmo con cuernos de cartón', 'cabeza'], ['Gorro de dormir estrellado', 'cabeza'], ['Corona de ramas', 'cabeza'],
     ['Chaqueta impermeable', 'cuerpo'], ['Poncho de alpaca', 'cuerpo'], ['Camiseta técnica sudada', 'cuerpo'],
     ['Chaleco de mil bolsillos', 'cuerpo'], ['Forro polar de oferta', 'cuerpo'], ['Capa del mercader', 'cuerpo'],
+    ['Cota de malla de anillas de lata', 'cuerpo'], ['Túnica del aprendiz', 'cuerpo'], ['Abrigo remendado', 'cuerpo'],
+    ['Armadura de escamas de moneda', 'cuerpo'], ['Delantal del herrero', 'cuerpo'], ['Manto de la niebla', 'cuerpo'],
     ['Bastón de trekking gastado', 'mano'], ['Cámara analógica de 35 mm', 'mano'], ['Termo de café eterno', 'mano'],
     ['Mapa de las ofertas', 'mano'], ['Navaja multiusos', 'mano'], ['Cantimplora abollada', 'mano'],
+    ['Farol de aceite', 'mano'], ['Calculadora de bolsillo', 'mano'], ['Escudo de tapa de olla', 'mano'],
+    ['Pluma de ganso', 'mano'], ['Ábaco de viaje', 'mano'], ['Paraguas del destino', 'mano'],
     ['Brújula oxidada', 'accesorio'], ['Pulsera roja de la suerte', 'accesorio'], ['Llavero del refugio', 'accesorio'],
-    ['Moneda de la fuente', 'accesorio'], ['Calcetines de repuesto', 'accesorio'], ['Cuaderno de cuentas', 'accesorio']
+    ['Moneda de la fuente', 'accesorio'], ['Calcetines de repuesto', 'accesorio'], ['Cuaderno de cuentas', 'accesorio'],
+    ['Anillo de hojalata', 'accesorio'], ['Reloj de arena de bolsillo', 'accesorio'], ['Amuleto del ahorro', 'accesorio'],
+    ['Piedra del río', 'accesorio'], ['Cascabel del gato', 'accesorio'], ['Sello de lacre', 'accesorio'],
+    ['Pluma de fénix (de paloma)', 'accesorio'], ['Dado de hueso', 'accesorio']
   ];
+
+  // Armas que forja el herrero con pergaminos.
+  const ARMAS = ['Espada del Presupuesto', 'Daga del Céntimo', 'Hacha del Ahorro', 'Arco de la Constancia',
+    'Bastón del Interés Compuesto', 'Martillo del Recibo', 'Lanza de la Factura', 'Maza del Balance',
+    'Estoque del Descuento', 'Tridente del Trimestre'];
+  const EPITETOS = ['de la Niebla', 'del Sabio', 'Inquebrantable', 'del Viajero', 'de Cobre', 'de las Brasas', 'del Cofre'];
 
   const RAREZAS = {
     comun: { nombre: 'Común', color: '#c9c9d9' },
@@ -23,8 +38,12 @@
     maldito: { nombre: 'Maldito', color: '#ff6f6f' }
   };
 
-  const ent = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-  const azar = a => a[Math.floor(Math.random() * a.length)];
+  let aleatorio = Math.random;
+  const ent = (a, b) => a + Math.floor(aleatorio() * (b - a + 1));
+  const azar = a => a[Math.floor(aleatorio() * a.length)];
+  // Generador con semilla: el bazar muestra los mismos objetos toda la semana.
+  function semilla(texto) { let h = 2166136261; for (const c of String(texto)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296; }
+  function conSemilla(texto, f) { const antes = aleatorio; aleatorio = semilla(texto); try { return f(); } finally { aleatorio = antes; } }
   const limitar = (n, a = 0, b = 99) => Math.max(a, Math.min(b, Math.round(n)));
 
   // La energía del mes anterior mejora (o empeora) la suerte del botín.
@@ -33,7 +52,7 @@
     const pesos = { comun: 50, raro: 28, epico: 10, maldito: 12 };
     if (e >= 75) { pesos.comun -= 15; pesos.raro += 7; pesos.epico += 8; pesos.maldito -= 6; }
     else if (e < 25) { pesos.epico -= 5; pesos.maldito += 13; pesos.comun -= 8; }
-    let tirada = Math.random() * Object.values(pesos).reduce((a, b) => a + b, 0);
+    let tirada = aleatorio() * Object.values(pesos).reduce((a, b) => a + b, 0);
     for (const [k, v] of Object.entries(pesos)) { if ((tirada -= v) <= 0) return k; }
     return 'comun';
   }
@@ -41,17 +60,51 @@
   function generarObjeto(mes, energia) {
     const [nombre, ranura] = azar(OBJETOS);
     const rareza = sortearRareza(energia);
-    const [a, b] = ATRIBUTOS.slice().sort(() => Math.random() - 0.5);
+    const [a, b] = ATRIBUTOS.slice().sort(() => aleatorio() - 0.5);
     const mods = {};
     if (rareza === 'comun') mods[a] = ent(2, 4);
     if (rareza === 'raro') { mods[a] = ent(4, 6); mods[b] = ent(1, 3); }
     if (rareza === 'epico') { mods[a] = ent(6, 9); mods[b] = ent(3, 5); }
     if (rareza === 'maldito') { mods[a] = ent(4, 7); mods[b] = -ent(4, 8); }
     return {
-      id: mes + '-' + Math.random().toString(36).slice(2, 7),
+      id: mes + '-' + aleatorio().toString(36).slice(2, 7),
       nombre: rareza === 'maldito' ? nombre + ' (maldito)' : nombre,
       ranura, rareza, mods, mes
     };
+  }
+
+  function modsPara(rareza) {
+    const [a, b] = ATRIBUTOS.slice().sort(() => aleatorio() - 0.5), mods = {};
+    if (rareza === 'comun') mods[a] = ent(2, 4);
+    if (rareza === 'raro') { mods[a] = ent(4, 6); mods[b] = ent(1, 3); }
+    if (rareza === 'epico') { mods[a] = ent(6, 9); mods[b] = ent(3, 5); }
+    if (rareza === 'maldito') { mods[a] = ent(4, 7); mods[b] = -ent(4, 8); }
+    return mods;
+  }
+
+  // Objeto fijo de una aventura (nombre, ranura, rareza y atributos definidos en la historia).
+  function objetoFijo(def, origen) {
+    return { id: origen + '-' + Math.random().toString(36).slice(2, 7), nombre: def.nombre, ranura: def.ranura, rareza: def.rareza, mods: Object.assign({}, def.mods), mes: origen };
+  }
+
+  // Bazar de la semana: 4 objetos y su precio en gil (iguales toda la semana).
+  const PRECIOS = { comun: 25, raro: 50, epico: 100, maldito: 15 };
+  function bazar(semana, energia) {
+    return conSemilla('bazar-' + semana, () => Array.from({ length: 4 }, (_, i) => {
+      const o = generarObjeto('bazar-' + semana, energia);
+      o.id = 'bazar-' + semana + '-' + i;
+      return { objeto: o, precio: PRECIOS[o.rareza] };
+    }));
+  }
+
+  // Herrero: funde un objeto y forja un arma de una rareza mejor.
+  const FORJA = { pergaminos: 2, gil: 30 };
+  function forjar(fundido) {
+    const sube = { comun: 'raro', raro: 'epico', epico: 'epico', maldito: 'raro' };
+    const rareza = sube[fundido.rareza] || 'raro';
+    const mods = modsPara(rareza);
+    if (fundido.rareza === 'epico') Object.keys(mods).forEach(k => { mods[k] += 2; });     // épico sobre épico: más fuerte
+    return { id: 'forja-' + Math.random().toString(36).slice(2, 8), nombre: azar(ARMAS) + ' ' + azar(EPITETOS), ranura: 'mano', rareza, mods, mes: 'forja', forjada: true };
   }
 
   // Estado del mes en curso a partir de los datos de la app.
@@ -111,5 +164,5 @@
     DEF: 'Defensa: gastas menos que el mes anterior.'
   };
 
-  root.Aventura = { ATRIBUTOS, RANURAS, RAREZAS, generarObjeto, calcularEstado, aplicarEquipo, TEXTO_ESTADO, AYUDA };
+  root.Aventura = { ATRIBUTOS, RANURAS, RAREZAS, OBJETOS, ARMAS, PRECIOS, FORJA, generarObjeto, objetoFijo, bazar, forjar, calcularEstado, aplicarEquipo, TEXTO_ESTADO, AYUDA };
 })(window);
