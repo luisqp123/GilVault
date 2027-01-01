@@ -205,12 +205,15 @@
   function darRegalo() {
     if (location.hash !== '#regalo') return;
     history.replaceState(null, '', location.pathname + '#mochila');
+    entregarRegalo();
+  }
+  function entregarRegalo() {
     if (!ls.get('gv_regalo_prueba', false)) {
       const o = Aventura.generarObjeto(mesHoy(), 60);
       o.id = 'regalo-' + o.id;
       const inv = inventario(); inv.objetos.push(o); guardarInv(inv);
       ls.set('gv_regalo_prueba', true);
-      setTimeout(() => toast('🎁 Regalo de prueba: ' + o.nombre), 600);
+      setTimeout(() => toast('🎁 Regalo de prueba: ' + o.nombre), 300);
     } else {
       setTimeout(() => toast('El regalo de prueba ya se entregó: míralo en la Mochila'), 600);
     }
@@ -221,7 +224,7 @@
     const { vista, arg } = ruta();
     if (!st.datos && vista === 'config') {
       // Config debe abrirse siempre, aunque no haya datos (para poder arreglar la conexión).
-      $app.innerHTML = avisos() + vConfig() + `<div class="pie">GILVAULT v24</div>`;
+      $app.innerHTML = avisos() + vConfig() + `<div class="pie">GILVAULT v25</div>`;
       return;
     }
     if (!st.datos && st.error) {
@@ -240,7 +243,7 @@
       return;
     }
     const vistas = { inicio: vInicio, objetos: vObjetos, categorias: vCategorias, reporte: arg ? () => vReporte(arg) : vReportes, anadir: vAnadir, config: vConfig, mochila: vMochila };
-    $app.innerHTML = avisos() + (vistas[vista] || vInicio)() + `<div class="pie">GILVAULT v24</div>`;
+    $app.innerHTML = avisos() + (vistas[vista] || vInicio)() + `<div class="pie">GILVAULT v25</div>`;
     montarSabio();
     montarGato();
     montarAventura();
@@ -522,6 +525,7 @@
         ${lista.length ? `<ul class="menu">${lista.map(o => filaObjeto(o, puestos.has(o.id))).join('')}</ul>`
           : '<div class="vacio">Tu mochila está vacía. Cada mes encontrarás un objeto al entrar en Reporte.</div>'}
         <p class="dim" style="font-size:17px;margin:10px 0 0">Un objeto por ranura. Los malditos suben un atributo… pero bajan otro.</p>
+        ${ls.get('gv_regalo_prueba', false) ? '' : '<div class="botones"><button class="btn oro" data-accion="regalo">🎁 Regalo de prueba</button></div>'}
       </section>`;
   }
 
@@ -1151,6 +1155,7 @@
       return;
     }
     if (el.dataset.quitar) { const inv = inventario(); delete inv.equipo[el.dataset.quitar]; guardarInv(inv); sfx.cursor(); render(); return; }
+    if (el.dataset.accion === 'regalo') { entregarRegalo(); sfx.tesoro(); render(); return; }
     if (el.dataset.accion === 'renombrar') {
       const inv = inventario(); const n = prompt('¿Cómo se llama tu aventurero?', inv.nombre);
       if (n && n.trim()) { inv.nombre = n.trim().slice(0, 20); guardarInv(inv); render(); }
