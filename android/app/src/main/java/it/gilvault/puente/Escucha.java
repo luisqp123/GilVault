@@ -20,6 +20,14 @@ public class Escucha extends NotificationListenerService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
+        try {
+            procesar(sbn);
+        } catch (Throwable e) {
+            Aplicacion.anotarFallo(this, "leer notificación", e);
+        }
+    }
+
+    private void procesar(StatusBarNotification sbn) {
         if (sbn == null || sbn.getNotification() == null) return;
         String pkg = sbn.getPackageName();
         if (getPackageName().equals(pkg)) return;

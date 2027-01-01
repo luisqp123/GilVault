@@ -50,26 +50,71 @@ public class MainActivity extends Activity {
         raiz.setPadding(p, dp(28), p, p);
         sv.addView(raiz);
         setContentView(sv);
-        construir();
+        try {
+            mostrarFalloAnterior();
+            construir();
+        } catch (Throwable e) {
+            mostrarError("al abrir", e);
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        refrescarEstado();
+        try {
+            refrescarEstado();
+        } catch (Throwable e) {
+            mostrarError("al comprobar el estado", e);
+        }
+    }
+
+    /** Si la app se cerró la vez anterior, muestra el error para poder copiarlo y enviarlo. */
+    private void mostrarFalloAnterior() {
+        String fallo = Ajustes.prefs(this).getString("fallo", "");
+        if (fallo.isEmpty()) return;
+        LinearLayout v = ventana("La app se cerró la última vez");
+        v.addView(texto("Toca «Copiar error» y pégalo en el chat para arreglarlo.", 14, Color.WHITE));
+        TextView detalle = texto(fallo, 11, TENUE);
+        detalle.setTextIsSelectable(true);
+        v.addView(detalle);
+        v.addView(boton("Copiar error", x -> copiar(fallo)));
+        v.addView(boton("Borrar aviso", x -> {
+            Ajustes.prefs(this).edit().remove("fallo").apply();
+            v.setVisibility(View.GONE);
+        }));
+    }
+
+    /** Un error dentro de la pantalla: se muestra en vez de cerrar la app. */
+    private void mostrarError(String donde, Throwable e) {
+        try {
+            Aplicacion.anotarFallo(this, donde, e);
+            String fallo = Ajustes.prefs(this).getString("fallo", String.valueOf(e));
+            if (estado != null) estado.setText("✘ Error " + donde);
+            LinearLayout v = ventana("Error " + donde);
+            TextView detalle = texto(fallo, 11, TENUE);
+            detalle.setTextIsSelectable(true);
+            v.addView(detalle);
+            v.addView(boton("Copiar error", x -> copiar(fallo)));
+        } catch (Throwable ignorado) { }
+    }
+
+    private void copiar(String s) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Error GilVault Puente", s));
+        Toast.makeText(this, "Error copiado", Toast.LENGTH_SHORT).show();
     }
 
     private void construir() {
         TextView t = texto("GilVault Puente", 26, ORO);
         t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         raiz.addView(t);
+        raiz.addView(texto("v" + Aplicacion.version(this), 12, TENUE));
         raiz.addView(texto("Envía a tu GilVault las notificaciones de pago de tus bancos.", 15, TENUE));
 
         LinearLayout v1 = ventana("Estado");
         estado = texto("", 15, Color.WHITE);
         v1.addView(estado);
-        v1.addView(boton("Dar acceso a notificaciones", x ->
-                startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
+        v1.addView(boton("Dar acceso a notificaciones", x -> abrirAccesoNotificaciones()));
         v1.addView(boton("Quitar restricción de batería", x -> pedirBateria()));
 
         LinearLayout v2 = ventana("Conexión");
@@ -120,11 +165,24 @@ public class MainActivity extends Activity {
         return lista != null && lista.contains(new ComponentName(this, Escucha.class).flattenToString());
     }
 
+    private void abrirAccesoNotificaciones() {
+        try {
+            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        } catch (Exception e) {
+            startActivity(new Intent(Settings.ACTION_SETTINGS));
+            Toast.makeText(this, "Busca «Acceso a notificaciones» en Ajustes", Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void pedirBateria() {
         try {
             startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
         } catch (Exception e) {
-            startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            try {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (Exception e2) {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            }
         }
     }
 
@@ -228,7 +286,13 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(8);
         bt.setLayoutParams(lp);
-        bt.setOnClickListener(al);
+        bt.setOnClickListener(x -> {
+            try {
+                al.onClick(x);
+            } catch (Throwable e) {
+                mostrarError("al tocar «" + s.split("\n")[0] + "»", e);
+            }
+        });
         return bt;
     }
 
